@@ -12,7 +12,6 @@ Rhga.Version = tonumber(string.sub("$Revision: 17 $", 12, -3))
 
 local RL = LibStub("AceLocale-3.0"):GetLocale("Recount")
 local L = LibStub("AceLocale-3.0"):GetLocale("RecountHealAndGuessedAbsorbs")
-local Epsilon=0.000000000000000001
 local DetailTitles={}
 DetailTitles.GuessedAbsorbed={
 	TopNames = RL["Ability Name"],
@@ -37,29 +36,56 @@ DetailTitles.ShieldedWho={
 }
 
 local function GetHealAndAbsorb(data, fight)
-	local healing, hps = Recount:MergedPetHealingDPS(data, Recount.db.profile.CurDataSet)
-	if not Recount.db.profile.MergeAbsorbs then
-		local absorbs = fight.Absorbs or 0
-		healing = healing + absorbs
-		hps = hps + absorbs / ((fight.ActiveTime or 0) + Epsilon)
+	local selection = Recount.db.profile.CurDataSet
+	if Recount.db.profile.MergeAbsorbs then
+		return Recount:MergedPetHealingDPS(data, selection)
 	end
-	return healing, hps
+	local total = (fight.Healing or 0) + (fight.Absorbs or 0)
+	local duration = fight.ActiveTime or 0
+	if Recount.db.profile.MergePets and data.Pet then
+		for _, name in pairs(data.Pet) do
+			local pet = Recount.db2.combatants[name]
+			local stats = pet and pet.Fights and pet.Fights[selection]
+			if stats then
+				local amount = (stats.Healing or 0) + (stats.Absorbs or 0)
+				if amount > 0 then
+					total = total + amount
+					duration = math.max(duration, stats.ActiveTime or 0)
+				end
+			end
+		end
+	end
+	return total, duration > 0 and total / duration or 0
 end
 
 local function GetHealAndAbsorbTable(fight)
-	if Recount.db.profile.MergeAbsorbs then
-		return fight.Heals
+	if not fight.Absorbed then return fight.Heals end
+	if not fight.Heals then return fight.Absorbed end
+	local merged = {}
+	for spell, heal in pairs(fight.Heals) do
+		merged[spell] = heal
 	end
-	local merged = Recount:GetTable()
-	if fight.Absorbed then
-		for k,v in pairs(fight.Absorbed) do
-			merged[k] = v
-		end
-	end
-
-	if fight.Heals then
-		for k,v in pairs(fight.Heals) do
-			merged[k] = v
+	for spell, shield in pairs(fight.Absorbed) do
+		local heal = merged[spell]
+		if not heal then
+			merged[spell] = shield
+		else
+			local details = {}
+			local previous = heal.Details and heal.Details.Absorb
+			for kind, values in pairs(heal.Details or {}) do
+				if kind ~= "Absorb" then details[kind] = values end
+			end
+			local absorb = {amount = shield.amount, count = shield.count}
+			for _, values in pairs(shield.Details or {}) do
+				if values.min then absorb.min = math.min(absorb.min or values.min, values.min) end
+				if values.max then absorb.max = math.max(absorb.max or values.max, values.max) end
+			end
+			details.Absorb = absorb
+			merged[spell] = {
+				amount = (heal.amount or 0) + (shield.amount or 0) - (previous and previous.amount or 0),
+				count = (heal.count or 0) + (shield.count or 0) - (previous and previous.count or 0),
+				Details = details,
+			}
 		end
 	end
 	return merged

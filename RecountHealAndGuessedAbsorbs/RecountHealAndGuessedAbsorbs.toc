@@ -1,8 +1,9 @@
-## Interface: 30300
+## Interface: 50400
+## X-SIRUS-VERSION: 1
 ## Title: RecountHealAndGuessedAbsorbs
-## Author: Extrem
-## Notes: |@Version: 3@|A module for recount that merge heal and absorb in a tab
-## Notes-ruRU: |@Version: 3@|Модуль для Recount, объединяющий исцеление и поглощение на одной вкладке
+## Author: Sirus
+## Notes: A module for recount that merge heal and absorb in a tab
+## Notes-ruRU: Модуль для Recount, объединяющий исцеление и поглощение на одной вкладке
 ## RequiredDeps: Recount
 ## OptionalDeps: Ace3,Recount
 ## X-Curse-Packaged-Version: 1.4
